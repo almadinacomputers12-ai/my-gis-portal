@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My GIS Portal — Mouza Bait Sohni</title>
+
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    header {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 1001;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      background: #16a34a;
+      color: #fff;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+    .brand p {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .btn-secondary {
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .btn-secondary:hover { background: #475569; }
+    .menu-toggle {
+      display: none;
+    }
+
+    /* Main Layout */
+    .main-container {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    aside {
+      width: 310px;
+      background: #1e293b;
+      border-right: 1px solid #334155;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 1000;
+      transition: transform 0.25s ease;
+    }
+    .panel {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .panel h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #38bdf8;
+      margin-bottom: 10px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+    }
+    select, input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 13px;
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus {
+      border-color: #38bdf8;
+    }
+    .search-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .search-row input { flex: 1; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #22c55e;
+      cursor: pointer;
+    }
+    .status-msg {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+    .coords-box {
+      font-family: monospace;
+      font-size: 12px;
+      background: #1e293b;
+      padding: 8px;
+      border-radius: 6px;
+      color: #a7f3d0;
+      margin-top: 6px;
+    }
+
+    /* Map */
+    #map {
+      flex: 1;
+      height: 100%;
+      width: 100%;
+      background: #0b1120;
+    }
+
+    /* Mobile Responsive */
+    @media (max-width: 768px) {
+      .menu-toggle { display: inline-block; }
+      aside {
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 285px;
+        transform: translateX(-100%);
+      }
+      aside.open {
+        transform: translateX(0);
+      }
+      .brand p { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <button class="btn btn-secondary menu-toggle" onclick="toggleSidebar()">☰ Menu</button>
+      <div class="brand-badge">GIS</div>
+      <div>
+        <h1>My GIS Portal</h1>
+        <p>Admin: Muhammad Majid Khan • Mouza Bait Sohni</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-secondary" onclick="locateUser()">📍 My Location</button>
+      <button class="btn" onclick="resetView()">🏠 Bait Sohni</button>
+    </div>
+  </header>
+
+  <div class="main-container">
+    <aside id="sidebar">
+
+      <!-- Mouza Selection -->
+      <div class="panel">
+        <h2>1. Mouza Select Karein</h2>
+        <label for="mouzaSelect">Active Mouza</label>
+        <select id="mouzaSelect" onchange="changeMouza()">
+          <option value="bait_sohni">Mouza Bait Sohni (Tehsil Kot Addu)</option>
+        </select>
+        <p class="status-msg">Abhi Bait Sohni active hai. Baad mein doston ke aur Mouzay bhi yahan add honge.</p>
+      </div>
+
+      <!-- Map Layers -->
+      <div class="panel">
+        <h2>2. Base Map &amp; Mussavi</h2>
+        <div class="toggle-row">
+          <span>Satellite View</span>
+          <input type="radio" name="basemap" value="satellite" checked onchange="switchBaseMap(this.value)" />
+        </div>
+        <div class="toggle-row">
+          <span>Street / Road Map</span>
+          <input type="radio" name="basemap" value="street" onchange="switchBaseMap(this.value)" />
+        </div>
+        <hr style="border: 0; border-top: 1px solid #334155; margin: 10px 0;" />
+        <div class="toggle-row">
+          <span>Mussavi Overlay (Demo)</span>
+          <input type="checkbox" id="mussaviToggle" checked onchange="toggleMussavi()" />
+        </div>
+        <label for="opacitySlider">Mussavi Transparency: <span id="opacityVal">65%</span></label>
+        <input type="range" id="opacitySlider" min="0" max="100" value="65" oninput="updateOpacity(this.value)" />
+        <p class="status-msg" id="mussaviNote">
+          Sample boundary box active hai. Step 2 mein yahan aapki real ArcGIS / Mussavi layer jori jayegi.
+        </p>
+      </div>
+
+      <!-- Khasra Search -->
+      <div class="panel">
+        <h2>3. Khasra Number Search</h2>
+        <label for="khasraInput">Khasra / Murabba Number likhein</label>
+        <div class="search-row">
+          <input type="text" id="khasraInput" placeholder="Maslan: 45 ya 12/1" />
+          <button class="btn" onclick="searchKhasra()">Search</button>
+        </div>
+        <p class="status-msg" id="searchResult">
+          Demo data mein Khasra <b>10</b>, <b>25</b>, <b>45</b> test kar sakte hain.
+        </p>
+      </div>
+
+      <!-- Click Coordinates -->
+      <div class="panel">
+        <h2>4. Map Coordinates</h2>
+        <p class="status-msg">Map par kahin bhi click karein to us jagah ki GPS location nazar aayegi:</p>
+        <div class="coords-box" id="coordsBox">Click on map...</div>
+      </div>
+
+    </aside>
+
+    <div id="map"></div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // Bait Sohni (Tehsil Kot Addu, District Muzaffargarh) approximate center
+    const BAIT_SOHNI_CENTER = [30.155, 70.890];
+    const DEFAULT_ZOOM = 13;
+
+    // Initialize Map
+    const map = L.map('map').setView(BAIT_SOHNI_CENTER, DEFAULT_ZOOM);
+
+    // Base Layers
+    const satelliteLayer = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
+    );
+
+    const labelsLayer = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19 }
+    );
+
+    const streetLayer = L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }
+    );
+
+    // Add default Satellite + Labels
+    satelliteLayer.addTo(map);
+    labelsLayer.addTo(map);
+
+    // Demo Mussavi Overlay Layer Group (Replace with real ArcGIS/GeoJSON in Step 2)
+    const mussaviLayer = L.layerGroup().addTo(map);
+
+    const demoMouzaBox = L.polygon([
+      [30.170, 70.870],
+      [30.170, 70.910],
+      [30.140, 70.910],
+      [30.140, 70.870]
+    ], {
+      color: '#facc15',
+      weight: 2,
+      fillColor: '#facc15',
+      fillOpacity: 0.25
+    }).bindPopup('<b>Mouza Bait Sohni</b><br>Demo Mussavi Area (Step 2 mein real layer lagegi)');
+
+    demoMouzaBox.addTo(mussaviLayer);
+
+    // Demo Khasra Records (Step 2 mein real Khasra records add honge)
+    const demoKhasras = {
+      "10": { lat: 30.160, lng: 70.885, info: "Khasra 10 — Demo Plot (Bait Sohni)" },
+      "25": { lat: 30.155, lng: 70.892, info: "Khasra 25 — Demo Plot (Bait Sohni)" },
+      "45": { lat: 30.148, lng: 70.898, info: "Khasra 45 — Demo Plot (Bait Sohni)" }
+    };
+
+    let searchMarker = null;
+
+    function switchBaseMap(type) {
+      if (type === 'satellite') {
+        map.removeLayer(streetLayer);
+        satelliteLayer.addTo(map);
+        labelsLayer.addTo(map);
+      } else {
+        map.removeLayer(satelliteLayer);
+        map.removeLayer(labelsLayer);
+        streetLayer.addTo(map);
+      }
+    }
+
+    function toggleMussavi() {
+      const checked = document.getElementById('mussaviToggle').checked;
+      if (checked) {
+        mussaviLayer.addTo(map);
+      } else {
+        map.removeLayer(mussaviLayer);
+      }
+    }
+
+    function updateOpacity(val) {
+      document.getElementById('opacityVal').innerText = val + '%';
+      const opacityFactor = val / 100;
+      demoMouzaBox.setStyle({
+        opacity: Math.max(0.2, opacityFactor),
+        fillOpacity: opacityFactor * 0.45
+      });
+    }
+
+    function searchKhasra() {
+      const query = document.getElementById('khasraInput').value.trim();
+      const resultEl = document.getElementById('searchResult');
+
+      if (!query) {
+        resultEl.innerHTML = '<span style="color:#f87171;">Khasra number likhein.</span>';
+        return;
+      }
+
+      if (demoKhasras[query]) {
+        const k = demoKhasras[query];
+        if (searchMarker) map.removeLayer(searchMarker);
+        searchMarker = L.marker([k.lat, k.lng]).addTo(map)
+          .bindPopup(`<b>${k.info}</b><br>Lat: ${k.lat}, Lng: ${k.lng}`)
+          .openPopup();
+        map.setView([k.lat, k.lng], 16);
+        resultEl.innerHTML = `<span style="color:#4ade80;">Mil gaya: ${k.info}</span>`;
+      } else {
+        resultEl.innerHTML = `<span style="color:#fbbf24;">"${query}" abhi demo list mein nahi hai. Step 2 mein real Khasra data jorenge.</span>`;
+      }
+    }
+
+    function resetView() {
+      map.setView(BAIT_SOHNI_CENTER, DEFAULT_ZOOM);
+    }
+
+    function changeMouza() {
+      resetView();
+    }
+
+    function locateUser() {
+      if (!navigator.geolocation) {
+        alert('Aapke browser mein GPS location support nahi hai.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          L.circleMarker([lat, lng], {
+            radius: 8,
+            color: '#fff',
+            weight: 2,
+            fillColor: '#3b82f6',
+            fillOpacity: 1
+          }).addTo(map).bindPopup('Aap ki maujooda location').openPopup();
+          map.setView([lat, lng], 16);
+        },
+        () => {
+          alert('Location access allow karein taake aapki jagah map par dikh sake.');
+        }
+      );
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+    }
+
+    // Show coordinates on map click
+    map.on('click', function (e) {
+      const lat = e.latlng.lat.toFixed(6);
+      const lng = e.latlng.lng.toFixed(6);
+      document.getElementById('coordsBox').innerText = `Lat: ${lat}\nLng: ${lng}`;
+    });
+  </script>
+
+</body>
+</html>
